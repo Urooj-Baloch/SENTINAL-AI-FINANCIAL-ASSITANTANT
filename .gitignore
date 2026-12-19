@@ -1,0 +1,11 @@
+.env
+data/
+data_demo/
+venv/
+__pycache__/
+.pytest_cache/
+*.docx
+
+.env
+venv/
+__pycache__/

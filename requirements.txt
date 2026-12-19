@@ -1,0 +1,11 @@
+mcp>=1.2,<2
+langgraph>=1.2
+langgraph-checkpoint-sqlite
+aiosqlite
+yfinance
+fastapi>=0.110
+uvicorn>=0.29
+numpy
+httpx
+pytest
+anthropic

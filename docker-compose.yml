@@ -1,0 +1,39 @@
+# Three real services: the control plane and two independent MCP market-data servers (primary + backup).
+# 1) cp .env.example .env   and set SENTINEL_SECRET (openssl rand -hex 32), MCP_SHARED_TOKEN (openssl rand -hex 24), ALPHAVANTAGE_API_KEY
+# 2) docker compose run --rm sentinel python -m sentinel.cli setup      (creates the three accounts)
+# 3) docker compose up -d --build                                       (then put HTTPS in front of port 8443)
+x-mcp: &mcp
+  build: .
+  restart: unless-stopped
+  env_file: .env
+services: the control plane and two independent MCP market-data servers (primary + backup).
+# 1) cp .env.example .env   and set SENTINEL_SECRET (openssl rand -hex 32), MCP_SHARED_TOKEN (openssl rand -hex 24), ALPHAVANTAGE_API_KEY
+# 2) docker compose run --rm sentinel python -m sentinel.cli setup      (creates the three accounts)
+# 3) docker compose up -d --build                                       (then put HTTPS in front of port 8443)
+x-mcp: &mcp
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  healthcheck:
+    test: ["CMD", "python", "-c", "import sys,urllib.request as u; u.urlopen('http://127.0.0.1:'+sys.argv[1]+'/healthz', timeout=3)", "PORT"]
+    interval: 15s
+services:
+  yahoo-mcp:
+    <<: *mcp
+    command: python mcp_servers/yahoo_server.py --http --host 0.0.0.0 --port 9001
+    healthcheck: {test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:9001/healthz', timeout=3)"], interval: 15s}
+  alphavantage-mcp:
+    <<: *mcp
+    command: python mcp_servers/alphavantage_server.py --http --host 0.0.0.0 --port 9002
+    healthcheck: {test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:9002/healthz', timeout=3)"], interval: 15s}
+  sentinel:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SENTINEL_HOST: 0.0.0.0
+      YAHOO_MCP_URL: http://yahoo-mcp:9001/mcp
+      ALPHAVANTAGE_MCP_URL: http://alphavantage-mcp:9002/mcp
+    volumes: ["./data:/app/data", "./.env:/app/.env:ro"]
+    ports: ["8443:8443"]
+    depends_on: [yahoo-mcp, alphavantage-mcp]

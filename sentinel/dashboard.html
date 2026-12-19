@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel · Governed trading desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F3EBDD;--bg2:#EBDFCB;--card:#FBF7EE;--card2:#F7F0E2;--line:#DDCDB4;--line2:#CDB997;
+  --ink:#2A1B10;--ink2:#5B4634;--mute:#8A735C;--brand:#3E2A1A;--accent:#9A6B3F;--gold:#B98A3E;
+  --ok:#35704D;--okbg:#E2ECD9;--bad:#A9402F;--badbg:#F3DAD2;--warn:#A9731B;--warnbg:#F5E5C3;--info:#4D5F73;--infobg:#E3E7EA;
+  --shadow:0 1px 0 rgba(255,255,255,.7) inset,0 1px 2px rgba(62,42,26,.06),0 8px 24px -12px rgba(62,42,26,.18);
+  --serif:"Fraunces","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:600 14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;background:radial-gradient(1200px 500px at 85% -10%,#F9F2E4 0,transparent 60%),var(--bg)}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.serif{font-family:var(--serif)}
+.lbl{font:800 10.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.mut{color:var(--mute);font-weight:600}
+.sm{font-size:12.5px}
+
+/* ---------- buttons / inputs ---------- */
+.btn{border:1px solid var(--line2);background:var(--card);padding:9px 16px;border-radius:10px;font-weight:700;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#FBF3E4}
+.btn.pri:hover:not(:disabled){background:#523823}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{color:var(--bad);border-color:#D9B2A8;background:#FBF1EC}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn.ghost{background:transparent}
+input[type=text],input[type=password],input[type=number],select{width:100%;background:#fff;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-weight:600;outline:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(154,107,63,.18)}
+select{width:auto;padding:6px 10px;border-radius:8px}
+
+/* ---------- login ---------- */
+.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(243,235,221,.92);backdrop-filter:blur(6px);padding:16px}
+.gate .card{width:min(440px,100%);padding:34px 32px}
+.brandmark{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--brand);color:#F4E4C8;display:grid;place-items:center;font:800 22px var(--serif)}
+.brandmark b{font:800 20px var(--serif);letter-spacing:.14em}
+.gate h1{font:800 30px/1.15 var(--serif);margin:22px 0 6px}
+.gate form{display:grid;gap:12px;margin-top:20px}
+.quick{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);background:var(--card2);border-radius:999px;padding:6px 13px;font-weight:700;font-size:12.5px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.err{color:var(--bad);min-height:20px;font-weight:700}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.pad{padding:20px 22px}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:18px;padding:16px 28px;border-bottom:1px solid var(--line);background:rgba(251,247,238,.7);backdrop-filter:blur(8px);position:sticky;top:0;z-index:20}
+.seats{display:flex;gap:8px;flex:1;flex-wrap:wrap;align-items:center}
+.seat{display:flex;align-items:center;gap:9px;border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:6px 8px 6px 12px;cursor:pointer;font-weight:700}
+.seat.on{background:var(--brand);border-color:var(--brand);color:#FBF3E4}
+.seat .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.seat small{font:700 11px var(--sans);opacity:.7}
+.seat .cnt{background:var(--gold);color:#2A1B10;border-radius:999px;font:800 11px var(--sans);padding:2px 8px}
+.seat .x{border:0;background:transparent;opacity:.55;cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;color:inherit}
+.seat .x:hover{opacity:1}
+.tools{display:flex;gap:8px}
+
+/* ---------- panes ---------- */
+.panes{display:grid;gap:22px;padding:22px 28px 60px;max-width:1500px;margin:0 auto}
+.panes.split{grid-template-columns:1fr 1fr;max-width:none}
+.pane{min-width:0}
+.phead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.who{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.who h2{font:800 26px/1.1 var(--serif);letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font:800 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.p-ok{background:var(--okbg);color:var(--ok)}.p-bad{background:var(--badbg);color:var(--bad)}.p-warn{background:var(--warnbg);color:var(--warn)}.p-info{background:var(--infobg);color:var(--info)}.p-brand{background:var(--brand);color:#F4E4C8}
+.tabs{display:flex;gap:4px;background:var(--bg2);padding:4px;border-radius:13px}
+.tab{border:0;background:transparent;padding:8px 18px;border-radius:10px;font-weight:800;cursor:pointer;color:var(--ink2);display:flex;gap:8px;align-items:center}
+.tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(62,42,26,.15)}
+.tab .cnt{background:var(--gold);border-radius:999px;font:800 11px var(--sans);padding:1px 7px;color:#2A1B10}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat{padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card2)}
+.stat b{display:block;font:800 20px/1.25 var(--serif);margin-top:5px}
+.stat.warn{background:var(--warnbg);border-color:#E3CB92}.stat.bad{background:var(--badbg);border-color:#E3B6AB}
+.banner{background:var(--badbg);color:var(--bad);border:1px solid #E3B6AB;border-radius:12px;padding:9px 14px;margin-bottom:14px;font-weight:800}
+.sec{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:22px 0 12px;flex-wrap:wrap}
+.sec h3{font:800 22px/1.15 var(--serif)}
+.sec:first-child{margin-top:0}
+
+/* ---------- assistant ---------- */
+.chatwrap{display:flex;flex-direction:column;height:min(66vh,640px);padding:0}
+.chatlog{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:78%;padding:12px 16px;border-radius:16px;white-space:pre-wrap;line-height:1.55}
+.msg.u{align-self:flex-end;background:var(--brand);color:#FBF3E4;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px;font-weight:600}
+.msg small{display:block;margin-top:8px;font:700 11px var(--sans);color:var(--mute)}
+.empty{margin:auto;text-align:center;max-width:460px}
+.empty h3{font:800 26px/1.2 var(--serif);margin-bottom:14px}
+.empty .quick{justify-content:center}
+.chatin{display:flex;gap:10px;padding:14px;border-top:1px solid var(--line)}
+
+/* ---------- markets ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.mk{padding:18px 20px;cursor:pointer;transition:.15s}
+.mk:hover{border-color:var(--accent)}
+.mk .r1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mk .sy{font:800 26px/1 var(--serif);letter-spacing:.01em}
+.mk .px{font:800 22px/1 var(--serif);text-align:right}
+.mk .chg{font-weight:800;font-size:13px}
+.up{color:var(--ok)}.dn{color:var(--bad)}
+.mk .r2{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;gap:10px}
+.sig{font:800 12px var(--sans);letter-spacing:.1em;padding:5px 12px;border-radius:8px}
+.sig.BUY{background:var(--ok);color:#fff}.sig.SELL{background:var(--bad);color:#fff}.sig.HOLD{background:var(--bg2);color:var(--ink2)}
+.mk .prob{margin-top:12px;display:flex;justify-content:space-between;font-size:12.5px}
+.meter{height:7px;border-radius:99px;background:var(--bg2);overflow:hidden;margin-top:7px}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.det{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line2);display:grid;gap:12px;cursor:default}
+.fac{display:grid;grid-template-columns:128px 1fr;gap:10px;align-items:center;font-size:12px}
+.fbar{position:relative;height:8px;background:var(--bg2);border-radius:9px}
+.fbar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line2)}
+.fbar i{position:absolute;top:0;bottom:0;border-radius:9px}
+.runbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.prog{flex:1;min-width:200px}
+.res{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+
+/* ---------- desk ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.prop{padding:20px 22px;margin-bottom:14px}
+.prop .top2{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.prop .sy{font:800 30px/1 var(--serif)}
+.prop .cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+.cell .v{font:800 18px var(--serif);margin-top:5px}
+.exits{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.exits .row{display:flex;gap:8px;align-items:center;margin-top:7px}
+.exits input{width:92px}
+.act{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.act input{flex:1;min-width:160px}
+details>summary{cursor:pointer;font-weight:800;color:var(--ink2);margin-top:10px}
+details pre{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:260px;font:500 11.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.checks{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+table{width:100%;border-collapse:collapse}
+th{font:800 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+td{padding:13px 14px;border-bottom:1px solid #EADFCB;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.tw{overflow:auto;padding:4px 8px}
+
+/* ---------- control ---------- */
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.cgrid .card{padding:20px 22px}
+.cgrid h3{font:800 20px var(--serif);margin-bottom:14px}
+.rowx{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #EADFCB}
+.rowx:last-child{border-bottom:0;padding-bottom:0}
+.rowx .nm{font-weight:800}
+.big{font:800 34px/1 var(--serif)}
+.act2{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.feed2{display:grid;gap:6px;font-size:13px;max-height:420px;overflow:auto;margin-top:8px}.feed2 .fr{display:flex;gap:10px;align-items:baseline}.feed2 time{color:var(--mute);min-width:62px}.t-ok{color:var(--ok)}.t-bad{color:var(--bad);font-weight:700}.t-warn{color:#9a6a12}.t-brand{color:var(--brand,#6b4423);font-weight:700}.card.wide{grid-column:1/-1}
+.feed{display:grid;gap:7px;font-size:12.5px}
+.feed div{display:flex;gap:10px}
+.feed time{color:var(--mute);min-width:62px}
+
+/* ---------- misc ---------- */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(42,27,16,.4);display:grid;place-items:center;padding:16px}
+.modal .card{width:min(440px,100%);padding:26px}
+.modal h3{font:800 22px var(--serif);margin-bottom:12px}
+.toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:90;display:grid;gap:8px}
+.toast{background:var(--brand);color:#FBF3E4;padding:11px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:700;max-width:90vw}
+.toast.bad{background:var(--bad)}.toast.ok{background:var(--ok)}
+.hint{color:var(--mute);font-size:12.5px;margin-top:8px}
+@media(max-width:1100px){.panes.split{grid-template-columns:1fr}#split{display:none}}
+@media(max-width:700px){.top{padding:12px 14px;flex-wrap:wrap}.panes{padding:14px 14px 50px}.tabs{width:100%;overflow:auto}.msg{max-width:92%}.exits{grid-template-columns:1fr}.cgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="gate" class="gate" hidden>
+  <div class="card">
+    <div class="brandmark"><div class="logo">S</div><b>SENTINEL</b></div>
+    <h1 id="gtitle">Sign in</h1>
+    <form id="gform">
+      <div class="quick" id="quick"></div>
+      <input id="gu" type="text" placeholder="Username" autocomplete="username" required>
+      <input id="gp" type="password" placeholder="Password" autocomplete="current-password" required>
+      <div class="err" id="gerr" role="alert"></div>
+      <div class="act"><button class="btn pri" id="gbtn" style="flex:1">Sign in</button><button type="button" class="btn" id="gcancel" hidden>Cancel</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brandmark"><div class="logo">S</div><b>SENTINEL</b></div>
+    <nav class="seats" id="seats" aria-label="Signed-in seats"></nav>
+    <div class="tools"><button class="btn sm" id="split">Side by side</button><button class="btn sm pri" id="add">+ Add account</button></div>
+  </header>
+  <main class="panes" id="panes"></main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================ helpers ============================ */
+const $=(s,r=document)=>r.querySelector(s);
+function h(tag,props,...kids){const e=document.createElement(tag);
+  for(const k in props||{}){const v=props[k];if(v==null||v===false)continue;
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?"":v)}
+  for(const c of kids.flat(9))if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(String(c)));return e}
+const NS="http://www.w3.org/2000/svg";
+function svg(tag,a,...k){const e=document.createElementNS(NS,tag);for(const n in a||{})e.setAttribute(n,a[n]);k.forEach(c=>e.append(c));return e}
+const money=n=>n==null||isNaN(n)?"—":(n<0?"-":"")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const smoney=n=>n==null?"—":(n>=0?"+":"-")+money(Math.abs(n));
+const spct=x=>x==null?"—":(x>=0?"+":"")+(x*100).toFixed(1)+"%";
+const D=iso=>iso?new Date(iso+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"}):"—";
+const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+const left=t=>{const s=Math.max(0,Math.round(t-Date.now()/1000));return s>=60?Math.floor(s/60)+" min":s+" s"};
+const pill=(txt,cls)=>h("span",{class:"pill "+cls,text:txt});
+function toast(msg,kind){const t=h("div",{class:"toast "+(kind||""),text:msg});$("#toasts").append(t);setTimeout(()=>t.remove(),kind==="bad"?6000:3800)}
+const NAMES={trader_ops:"Trader Ops",risk_officer:"Risk Officer",platform_admin:"Platform Admin"};
+const ROLEN={operator:"Operator",approver:"Approver",admin:"Admin",viewer:"Viewer"};
+const PERMS={viewer:["read"],operator:["read","run"],approver:["read","approve"],admin:["read","run","approve","kill_switch"]};
+const SRV={yahoo:"Yahoo Finance",alphavantage:"Alpha Vantage"};
+const home=r=>r==="operator"?"markets":r==="approver"?"desk":r==="admin"?"control":"assistant";
+
+function ask(title,label,okText){return new Promise(res=>{
+  const inp=h("input",{type:"text",placeholder:label,maxlength:"300"});
+  const done=v=>{m.remove();res(v)};
+  const m=h("div",{class:"modal",onclick:e=>{if(e.target===m)done(null)}},h("div",{class:"card"},h("h3",{text:title}),
+    h("form",{onsubmit:e=>{e.preventDefault();if(inp.value.trim().length>=3)done(inp.value.trim());else inp.focus()}},inp,
+      h("div",{class:"act",style:"margin-top:14px"},h("button",{class:"btn pri",text:okText||"Confirm"}),h("button",{type:"button",class:"btn",text:"Cancel",onclick:()=>done(null)})))));
+  document.body.append(m);inp.focus()})}
+
+/* ============================ seats (independent sign-ins) ============================ */
+let SEATS=[],PANES=[],LAYOUT="single",FOCUS=0,CUR=[];     // CUR = seat user names shown in each pane
+const store={get(){try{return JSON.parse(sessionStorage.getItem("sentinel.seats")||"[]")}catch(e){return[]}},
+  set(){try{sessionStorage.setItem("sentinel.seats",JSON.stringify(SEATS.map(s=>({user:s.user,role:s.role,token:s.token,exp:s.exp,tab:s.tab}))))}catch(e){}}};
+const seatName=s=>NAMES[s.user]||s.user;
+function mkSeat(o){return Object.assign({chat:[],insights:null,policy:null,pulse:null,seen:new Set(),jobsDone:new Set(),lastRun:null},o)}
+
+async function rawLogin(u,p){
+  const r=await fetch("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:u,password:p})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Sign-in failed");
+  let s=SEATS.find(x=>x.user===u);if(!s){s=mkSeat({user:u});SEATS.push(s)}
+  Object.assign(s,{role:j.role,token:j.token,exp:Date.now()+j.expires_in*1000});store.set();return s}
+
+async function api(seat,path,method,body){
+  const r=await fetch(path,{method:method||"GET",headers:Object.assign({Authorization:"Bearer "+seat.token},body?{"Content-Type":"application/json"}:{}),body:body?JSON.stringify(body):undefined});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(r.status===401){dropSeat(seat,"The session for "+seatName(seat)+" ended. Sign in again.");throw new Error("unauthorized")}
+  if(!r.ok){const d=j&&(j.error||j.detail);throw new Error(typeof d==="string"?d:r.status===422?"That input was not accepted.":"Request failed ("+r.status+")")}
+  return j}
+
+function dropSeat(seat,msg){SEATS=SEATS.filter(s=>s!==seat);store.set();if(msg)toast(msg,"bad");layout()}
+async function signOut(seat){try{await api(seat,"/auth/logout","POST")}catch(e){}SEATS=SEATS.filter(s=>s!==seat);store.set();layout()}
+setInterval(()=>{SEATS.forEach(async s=>{if(s.exp-Date.now()<5*60e3){try{const j=await api(s,"/auth/refresh","POST");s.token=j.token;s.exp=Date.now()+j.expires_in*1000;store.set()}catch(e){}}})},30e3);
+
+/* ============================ layout: top bar + panes ============================ */
+function drawSeats(){const box=$("#seats");box.replaceChildren();
+  SEATS.forEach(s=>{const on=CUR.includes(s.user);const p=s.pulse;
+    const n=!p?0:s.role==="operator"?p.jobs.filter(j=>j.status==="RUNNING").length:p.pending.length;
+    box.append(h("div",{class:"seat"+(on?" on":""),role:"button",tabindex:"0",onclick:()=>focusSeat(s)},h("span",{class:"dot"}),seatName(s),h("small",{text:ROLEN[s.role]||s.role}),
+      n?h("span",{class:"cnt",text:s.role==="operator"?"running":n}):null,
+      h("button",{class:"x",title:"Sign out","aria-label":"Sign out "+seatName(s),onclick:e=>{e.stopPropagation();signOut(s)}},"×")))});
+  $("#split").textContent=LAYOUT==="split"?"One view":"Side by side";$("#split").disabled=SEATS.length<2&&LAYOUT!=="split"}
+function focusSeat(s){if(LAYOUT==="split"){CUR[FOCUS]=s.user}else CUR=[s.user];layout()}
+function layout(){
+  PANES.forEach(p=>p.destroy());PANES=[];const box=$("#panes");box.replaceChildren();
+  if(!SEATS.length){openGate(false);$("#app").hidden=true;return}
+  $("#app").hidden=false;$("#gate").hidden=true;
+  CUR=CUR.filter(u=>SEATS.some(s=>s.user===u));
+  if(LAYOUT==="split"&&SEATS.length<2)LAYOUT="single";
+  const want=LAYOUT==="split"?2:1;
+  for(const s of SEATS){if(CUR.length>=want)break;if(!CUR.includes(s.user))CUR.push(s.user)}
+  CUR=CUR.slice(0,want);box.className="panes"+(LAYOUT==="split"?" split":"");
+  CUR.forEach((u,i)=>{const p=new Pane(SEATS.find(s=>s.user===u),i);PANES.push(p);box.append(p.el)});drawSeats()}
+$("#split").onclick=()=>{LAYOUT=LAYOUT==="split"?"single":"split";layout()};
+$("#add").onclick=()=>openGate(true);
+
+/* ============================ sign-in gate ============================ */
+function openGate(canCancel){const g=$("#gate");g.hidden=false;$("#gcancel").hidden=!canCancel;$("#gerr").textContent="";$("#gp").value="";
+  $("#gtitle").textContent=SEATS.length?"Add account":"Sign in";
+  const q=$("#quick");q.replaceChildren();
+  Object.keys(NAMES).filter(u=>!SEATS.some(s=>s.user===u)).forEach(u=>q.append(h("button",{type:"button",class:"chip",text:NAMES[u],onclick:()=>{$("#gu").value=u;$("#gp").focus()}})));
+  $("#gu").focus()}
+$("#gcancel").onclick=()=>{$("#gate").hidden=true};
+$("#gform").onsubmit=async e=>{e.preventDefault();const b=$("#gbtn");b.disabled=true;$("#gerr").textContent="";
+  try{const s=await rawLogin($("#gu").value.trim(),$("#gp").value);$("#gu").value="";$("#gp").value="";await boot(s);
+    if(LAYOUT==="single"||!CUR.includes(s.user)){if(LAYOUT==="split")CUR[FOCUS]=s.user;else CUR=[s.user]}layout()}
+  catch(err){$("#gerr").textContent=err.message}finally{b.disabled=false}};
+
+async function boot(s){if(!s.policy){try{s.policy=await api(s,"/policy")}catch(e){}}}
+
+/* ============================ pane ============================ */
+class Pane{
+  constructor(seat,idx){this.seat=seat;this.idx=idx;this.tab=seat.tab||home(seat.role);this.mods={};this.dead=false;
+    this.el=h("section",{class:"pane"});this.head=h("div",{class:"phead"});this.ban=h("div");this.strip=h("div",{class:"strip"});this.body=h("div");
+    this.el.append(this.head,this.ban,this.strip,this.body);this.el.addEventListener("pointerdown",()=>{FOCUS=idx});
+    this.drawHead();this.show(this.tab);this.tick();
+    this.t1=setInterval(()=>this.tick(),3000);this.t2=setInterval(()=>this.slow(),15000)}
+  destroy(){this.dead=true;clearInterval(this.t1);clearInterval(this.t2)}
+  api(path,m,b){return api(this.seat,path,m,b)}
+  can(p){return (PERMS[this.seat.role]||[]).includes(p)}
+  drawHead(){const s=this.seat,pc=s.pulse?s.pulse.pending.length:0;this.head.replaceChildren();
+    const who=h("div",{class:"who"},h("h2",{text:seatName(s)}),pill(ROLEN[s.role]||s.role,"p-brand"));
+    if(LAYOUT==="split"){const sel=h("select",{"aria-label":"Seat for this pane",onchange:e=>{CUR[this.idx]=e.target.value;layout()}},SEATS.map(x=>h("option",{value:x.user,selected:x===s,text:seatName(x)})));who.append(sel)}
+    const tabs=h("div",{class:"tabs",role:"tablist"});
+    [["assistant","Assistant"],["markets","Stocks"],["desk","Trades"],["control","System"]].forEach(([k,l])=>
+      tabs.append(h("button",{class:"tab"+(k===this.tab?" on":""),role:"tab",onclick:()=>this.show(k)},l,k==="desk"&&pc?h("span",{class:"cnt",text:pc}):null)));
+    this.head.append(who,tabs)}
+  show(k){this.tab=k;this.seat.tab=k;store.set();if(!this.mods[k])this.mods[k]=MODS[k](this);this.body.replaceChildren(this.mods[k].el);this.drawHead();this.mods[k].refresh&&this.mods[k].refresh()}
+  slow(){if(!this.dead&&!document.hidden){const m=this.mods[this.tab];m&&m.slow&&m.slow()}}
+  async tick(){if(this.dead||document.hidden)return;
+    try{const p=await this.api("/pulse");if(this.dead)return;const old=this.seat.pulse;this.seat.pulse=p;this.drawStrip(p);this.news(old,p);drawSeats();
+      const key=p.pending.map(x=>x.id).join();if(key!==this.pkey){this.pkey=key;this.drawHead();const m=this.mods.desk;if(m&&m.refresh&&this.tab==="desk")m.refresh()}
+      const mm=this.mods[this.tab];mm&&mm.pulse&&mm.pulse(p)}catch(e){}}
+  news(old,p){if(!old||!this.can("approve"))return;const had=new Set(old.pending.map(x=>x.id));
+    p.pending.filter(x=>!had.has(x.id)&&!this.seat.seen.has(x.id)).forEach(x=>{this.seat.seen.add(x.id);if(this.tab!=="desk")toast(seatName(this.seat)+": new trade to review, "+x.symbol,"ok")})}
+  drawStrip(p){const ks=p.kill_switch&&p.kill_switch.engaged,ms=p.market_server;
+    const st=(l,v,c)=>h("div",{class:"stat "+(c||"")},h("div",{class:"lbl",text:l}),h("b",{class:"num",text:v}));
+    this.ban.replaceChildren();
+    this.strip.replaceChildren(...[
+      st("Trading",ks?"HALTED":"Active",ks?"bad":""),
+      st("Market data",ms?(SRV[ms]||ms)+(ms!=="yahoo"?" (backup)":""):"Unavailable",!ms?"bad":ms!=="yahoo"?"warn":""),
+      st("Max loss left today",money(p.budget_left),p.budget_left<=0?"bad":""),
+      st("Waiting for approval",String(p.pending.length)),
+      p.open_incidents?st("Open problems",String(p.open_incidents),"warn"):null].filter(Boolean))}
+}
+
+/* ============================ ASSISTANT ============================ */
+function Assistant(p){
+  const s=p.seat,log=h("div",{class:"chatlog"}),inp=h("input",{type:"text",placeholder:"Type a question",maxlength:"1000","aria-label":"Message"}),
+    send=h("button",{class:"btn pri",text:"Send"});
+  const SUG=["How is NVDA doing?","Analyze AAPL and MSFT","Show my portfolio","Anything pending?","Is the system safe?"];
+  const bubble=m=>h("div",{class:"msg "+(m.role==="user"?"u":"a")},m.text,m.meta?h("small",{text:m.meta}):null);
+  function draw(){log.replaceChildren();
+    if(!s.chat.length){log.append(h("div",{class:"empty"},h("h3",{text:"Ask about a stock, your trades or the system."}),
+      h("div",{class:"quick"},SUG.map(q=>h("button",{class:"chip",text:q,onclick:()=>go(q)})))))}
+    else s.chat.forEach(m=>log.append(bubble(m)));log.scrollTop=log.scrollHeight}
+  async function go(q){q=(q||inp.value).trim();if(!q)return;inp.value="";s.chat.push({role:"user",text:q});draw();send.disabled=true;
+    const wait={role:"assistant",text:"Checking the data…"};s.chat.push(wait);draw();
+    try{const r=await p.api("/chat","POST",{message:q,history:s.chat.slice(0,-2).slice(-8).map(m=>({role:m.role,content:m.text.slice(0,2000)}))});
+      Object.assign(wait,{text:r.reply,meta:(r.tools.length?"Used: "+r.tools.join(", ")+" · ":"")+r.mode})}
+    catch(e){Object.assign(wait,{text:"I could not answer: "+e.message})}
+    send.disabled=false;draw()}
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});send.onclick=()=>go();draw();
+  return {el:h("div",{class:"card chatwrap"},log,h("div",{class:"chatin"},inp,send))}}
+
+/* ============================ MARKETS ============================ */
+function Markets(p){
+  const s=p.seat,box=h("div"),top=h("div",{class:"runbar"}),res=h("div",{class:"res"}),grid=h("div",{class:"grid"}),open=new Set();let busy=false,job=null;
+  const runBtn=h("button",{class:"btn pri",text:"Check all stocks",onclick:()=>run(s.policy&&s.policy.allowed_symbols)});
+  const prog=h("div",{class:"prog"});
+  top.append(h("div",{style:"margin-right:auto"},h("h3",{class:"serif",style:"font-size:22px;font-weight:800",text:"Stocks"})),prog,
+    h("button",{class:"btn",text:"Refresh",onclick:()=>load()}),p.can("run")?runBtn:null);
+  box.append(top,res,grid);
+  async function run(syms){if(!syms||!syms.length)return;runBtn.disabled=true;
+    try{job=await p.api("/runs","POST",{symbols:syms});s.lastRun=null;toast("Checking "+syms.length+" stock"+(syms.length>1?"s":"")+"…")}
+    catch(e){toast(e.message,"bad");runBtn.disabled=false}}
+  function sparkline(v,up){const w=132,hh=42,mn=Math.min(...v),mx=Math.max(...v),sx=w/(v.length-1),sy=(hh-6)/((mx-mn)||1);
+    const pts=v.map((y,i)=>(i*sx).toFixed(1)+","+(hh-3-(y-mn)*sy).toFixed(1));
+    const col=up?"#35704D":"#A9402F";
+    return svg("svg",{width:w,height:hh,viewBox:"0 0 "+w+" "+hh,"aria-hidden":"true"},svg("path",{d:"M"+pts.join(" L"),fill:"none",stroke:col,"stroke-width":"2.2","stroke-linejoin":"round","stroke-linecap":"round"}))}
+  function factors(f){return h("div",{style:"display:grid;gap:8px"},Object.keys(f).map(k=>{const v=f[k],w=Math.min(50,Math.abs(v)*50);
+      return h("div",{class:"fac"},h("span",{class:"mut",text:FL[k]||k}),h("div",{class:"fbar"},h("i",{style:"background:"+(v>=0?"var(--ok)":"var(--bad)")+";"+(v>=0?"left:50%;":"right:50%;")+"width:"+w+"%"})))}))}
+  const FL={trend:"Trend slope",momentum:"Momentum",cross:"Average cross",regime:"Long-term regime",reversion:"Stretch vs mean",overheat:"Overbought/sold"};
+  function verdict(v){return v.direction==="BUY"?"Looks like a buy.":v.direction==="SELL"?"Falling. We don't sell short, so no trade.":v.gated?"Wait. This signal hasn't worked on this stock.":"Wait. No clear direction."}
+  function card(i){
+    if(i.error)return h("div",{class:"card mk"},h("div",{class:"sy serif",style:"font:800 26px var(--serif)",text:i.symbol}),h("p",{class:"dn sm",style:"margin-top:10px",text:"Data unavailable: "+i.error}));
+    const v=i.view,d=v.direction,pu=v.p_up,bt=v.backtest,isOpen=open.has(i.symbol);
+    const c=h("div",{class:"card mk",onclick:()=>{open.has(i.symbol)?open.delete(i.symbol):open.add(i.symbol);paint()}},
+      h("div",{class:"r1"},h("div",{},h("div",{class:"sy",text:i.symbol}),h("div",{class:"chg num "+(i.change_1d>=0?"up":"dn"),text:spct(i.change_1d)+" today"})),
+        h("div",{},h("div",{class:"px num",text:money(i.price)}),h("div",{class:"mut sm",style:"text-align:right",text:"20d "+spct(i.change_20d)}))),
+      h("div",{class:"r2"},sparkline(i.spark,i.change_20d>=0),h("span",{class:"sig "+d,text:d==="N/A"?"N/A":d})),
+      h("div",{class:"sm",style:"margin-top:10px;font-weight:800",text:verdict(v)}),
+      h("div",{class:"mut sm",style:"margin-top:4px",text:"Price "+D(i.price_date)+" · forecast for "+D(i.target_date)}),
+      h("div",{class:"prob"},h("span",{class:"mut",text:"Chance of a rise in 5 days"}),h("b",{class:"num",text:Math.round(pu*100)+"%"})),
+      h("div",{class:"meter"},h("i",{style:"width:"+Math.round(pu*100)+"%"})),
+      i.source==="synthetic"?h("div",{style:"margin-top:10px"},pill("Simulated","p-bad")):(i.served_by&&i.served_by!=="yahoo"?h("div",{style:"margin-top:10px"},pill("Backup server","p-warn")):null));
+    if(isOpen){const det=h("div",{class:"det",onclick:e=>e.stopPropagation()},
+      h("p",{text:v.rationale}),factors(v.factors),
+      h("div",{class:"mut sm",text:bt.n?"Past record: right "+Math.round(bt.hit_rate*100)+"% of "+bt.n+" similar cases.":"No similar past cases yet."}),
+      h("div",{class:"mut sm",text:"Data: "+(SRV[i.served_by]||i.served_by||"—")+" · "+(i.basis==="live"?"live quote":i.basis==="last_close"?"last close":i.source)+" · confidence "+Math.round(v.confidence*100)+"%"}),
+      p.can("run")&&d==="BUY"&&i.tradable?h("button",{class:"btn sm pri",style:"justify-self:start",text:"Send for approval",onclick:()=>run([i.symbol])}):null);c.append(det)}
+    return c}
+  function paint(){grid.replaceChildren();(s.insights||[]).forEach(i=>grid.append(card(i)))}
+  async function load(){if(busy)return;busy=true;try{const syms=(s.policy&&s.policy.allowed_symbols)||[];if(!syms.length){await boot(s)}
+      s.insights=await p.api("/insights?symbols="+((s.policy&&s.policy.allowed_symbols)||[]).slice(0,20).join(","));paint()}
+    catch(e){if(e.message!=="unauthorized")grid.replaceChildren(h("div",{class:"card pad dn",text:"Could not load markets: "+e.message}))}busy=false}
+  function lastRun(j){res.replaceChildren();if(!j)return;
+    const T={PENDING_HUMAN:["ready","p-ok"],NO_TRADE:["wait","p-info"],REJECTED:["blocked","p-warn"],HALTED:["halted","p-bad"],ERROR:["error","p-bad"]};
+    j.results.forEach(r=>{const t=T[r.status]||[r.status,"p-info"];res.append(pill(r.symbol+" → "+t[0],t[1]))})}
+  return {el:box,refresh(){if(s.insights)paint();load();lastRun(s.lastRun)},slow(){load()},
+    pulse(pl){const j=pl.jobs.filter(x=>x.status==="RUNNING")[0];
+      if(j){prog.replaceChildren(h("div",{class:"sm"},h("b",{text:"Checking "+j.done+" of "+j.total})),h("div",{class:"meter"},h("i",{style:"width:"+Math.round(j.done/j.total*100)+"%"})));runBtn.disabled=true}
+      else{prog.replaceChildren();runBtn.disabled=false}
+      pl.jobs.filter(x=>x.status!=="RUNNING"&&x.by===s.user&&!s.jobsDone.has(x.id)).forEach(x=>{s.jobsDone.add(x.id);s.lastRun=x;lastRun(x);
+        const n=x.results.filter(r=>r.status==="PENDING_HUMAN").length;toast(n?n+" trade"+(n===1?"":"s")+" ready for approval.":"Done. No stock is a buy right now.",n?"ok":"")})}}}
+
+/* ============================ DESK (approvals + portfolio) ============================ */
+const RULE={E1_transparency:"Reasoning shown",E2_provenance:"Data source recorded",E3_no_short:"No short selling",E4_no_leverage:"No leverage",E5_suitability:"Approved stock",E6_reversibility:"Stop-loss attached",E7_human_oversight:"Human approval",E8_concentration:"No duplicate position"};
+function exitEditor(price,sl,tp,onChange){
+  const mk=(lab,val,max,sign)=>{const i=h("input",{type:"number",min:"0.1",max:String(max),step:"0.1",value:String(val),"aria-label":lab}),pv=h("span",{class:"mut sm"});
+    const upd=()=>{const v=parseFloat(i.value);pv.textContent=isFinite(v)&&v>0?"→ "+money(price*(1+sign*v/100)):"";onChange&&onChange()};i.oninput=upd;upd();
+    return {i,box:h("div",{},h("div",{class:"lbl",text:lab}),h("div",{class:"row"},i,h("span",{text:"%"}),pv))}};
+  const a=mk("Sell if price falls by",sl,50,-1),b=mk("Sell if price rises by",tp,500,1);
+  return {el:h("div",{class:"exits"},a.box,b.box),read(){const x=parseFloat(a.i.value),y=parseFloat(b.i.value);
+    if(!(x>=0.1&&x<=50))throw new Error("Stop-loss must be between 0.1% and 50%");if(!(y>=0.1&&y<=500))throw new Error("Take-profit must be between 0.1% and 500%");return{stop_loss_pct:x,take_profit_pct:y}}}}
+
+function Desk(p){
+  const s=p.seat,kpi=h("div",{class:"kpis"}),qh=h("div",{class:"sec"}),queue=h("div"),ph=h("div",{class:"sec"}),pos=h("div",{class:"card"}),chd=h("div",{class:"sec"}),cl=h("div",{class:"card"});
+  const el=h("div",{},kpi,qh,queue,ph,pos,chd,cl);let qkey=null;
+  async function decide(id,what,note,btns,exits){btns.forEach(b=>b.disabled=true);
+    try{const r=await p.api("/proposals/"+id+"/"+what,"POST",Object.assign({note},what==="approve"?exits||{}:{}));
+      toast(what==="approve"?"Approved: bought "+r.qty+" "+r.symbol+" (paper).":"Rejected. No trade made.","ok");qkey=null;loadQueue();loadPortfolio()}
+    catch(e){toast(e.message,"bad");btns.forEach(b=>b.disabled=false)}}
+  function propCard(pr){const pl=pr.payload,d=pl.decision,x=d.exposure,pt=d.protections,mine=pr.requested_by===s.user,approver=p.can("approve");
+    const sl=pt.stop_loss_pct??3,tp=pt.take_profit_pct??6;let ed=null;
+    const stopV=h("div",{class:"v num",text:money(pt.stop_price)}),tpV=h("div",{class:"v num",text:money(pt.take_profit_price)});
+    if(approver&&!mine)ed=exitEditor(pl.price,sl,tp,()=>{try{const r=ed.read();stopV.textContent=money(pl.price*(1-r.stop_loss_pct/100));tpV.textContent=money(pl.price*(1+r.take_profit_pct/100))}catch(e){}});
+    const cell=(k,v)=>h("div",{class:"cell"},h("div",{class:"lbl",text:k}),v.nodeType?v:h("div",{class:"v num",text:v}));
+    const c=h("div",{class:"card prop"},
+      h("div",{class:"top2"},h("div",{},h("div",{class:"sy",text:pl.symbol}),h("div",{style:"margin-top:6px",class:"mut",text:"Buy "+pl.quantity+" × "+money(pl.price)+" · "+money(x.notional)}),pl.target_date?h("div",{class:"mut sm",style:"margin-top:4px",text:"Price "+D(pl.as_of)+" · forecast for "+D(pl.target_date)}):null),
+        h("div",{style:"text-align:right"},pill("Expires in "+left(pr.expires),"p-warn"),h("div",{class:"mut sm",style:"margin-top:6px",text:"Requested by "+(NAMES[pr.requested_by]||pr.requested_by)}))),
+      h("div",{class:"cells"},cell("Most you can lose",money(x.max_loss_stress)),cell("Sell if it falls to",stopV),cell("Sell if it rises to",tpV),cell("Confidence",Math.round(pl.confidence*100)+"%"),cell("Chance up (5 days)",Math.round((pl.evidence&&pl.evidence.p_up||0)*100)+"%")),
+      h("p",{text:pl.rationale}));
+    if(ed)c.append(h("div",{style:"height:14px"}),ed.el);
+    const chk=h("div",{class:"checks"},d.ethics.map(e=>pill((e.pass?"✓ ":"✗ ")+(RULE[e.rule]||e.rule),e.pass?"p-ok":"p-bad")));
+    if(approver){const note=h("input",{type:"text",placeholder:"Note (optional)",maxlength:"500","aria-label":"Note"}),
+        ok=h("button",{class:"btn ok",text:"Approve"}),no=h("button",{class:"btn danger",text:"Reject"});ok.disabled=mine;
+      ok.onclick=()=>{let ex={};if(ed){try{ex=ed.read()}catch(e){toast(e.message,"bad");return}}decide(pr.id,"approve",note.value,[ok,no],ex)};no.onclick=()=>decide(pr.id,"reject",note.value,[ok,no]);
+      c.append(h("div",{style:"height:14px"}),h("div",{class:"act"},note,ok,no));
+      if(mine)c.append(h("p",{class:"hint",text:"Someone else must approve this one."}))}
+    else c.append(h("p",{class:"hint",text:"Waiting for the Risk Officer."}));
+    c.append(chk,h("details",{},h("summary",{text:"Technical details"}),h("pre",{text:JSON.stringify(pl,null,2)})));return c}
+  async function loadQueue(){try{const ps=await p.api("/proposals?status=PENDING_HUMAN");const k=ps.map(x=>x.id).join();if(k===qkey)return;qkey=k;
+      qh.replaceChildren(h("h3",{text:"Waiting for approval"}));
+      queue.replaceChildren(...(ps.length?ps.map(propCard):[h("div",{class:"card pad mut",text:"Nothing waiting."})]))}catch(e){}}
+  function posRows(po){const t=h("table",{},h("thead",{},h("tr",{},["Stock","Shares","Bought at","Now","Profit/loss","Sell below","Sell above",""].map((x,i)=>h("th",{class:i>0&&i<7?"r":"",text:x})))));const tb=h("tbody");t.append(tb);
+    po.positions.forEach(r=>{const tr=h("tr",{},h("td",{},h("b",{class:"serif",style:"font-size:17px",text:r.symbol})),h("td",{class:"r num",text:String(r.qty)}),h("td",{class:"r num",text:money(r.entry)}),h("td",{class:"r num",text:money(r.price)}),
+        h("td",{class:"r num "+(r.pnl>=0?"up":"dn")},h("b",{text:smoney(r.pnl)}),h("div",{class:"sm",text:spct(r.pnl_pct)})),h("td",{class:"r num",text:money(r.stop)}),h("td",{class:"r num",text:money(r.tp)}),
+        h("td",{class:"r"},p.can("approve")?h("div",{class:"act2"},h("button",{class:"btn sm",text:"Edit",onclick:()=>editExits(r)}),h("button",{class:"btn sm danger",text:"Close",onclick:()=>closePos(r)})):null));tb.append(tr)});
+    return t}
+  async function editExits(r){const sl=Math.round((1-r.stop/r.entry)*1000)/10,tp=Math.round((r.tp/r.entry-1)*1000)/10,ed=exitEditor(r.entry,sl,tp);
+    const m=h("div",{class:"modal",onclick:e=>{if(e.target===m)m.remove()}},h("div",{class:"card"},h("h3",{text:"Sell levels for "+r.symbol}),ed.el,
+      h("div",{class:"act"},h("button",{class:"btn pri",text:"Save",onclick:async()=>{try{await p.api("/positions/"+r.id+"/exits","POST",ed.read());m.remove();toast("Levels updated.","ok");loadPortfolio()}catch(e){toast(e.message,"bad")}}}),h("button",{class:"btn",text:"Cancel",onclick:()=>m.remove()}))));document.body.append(m)}
+  async function closePos(r){if(!confirm("Close "+r.symbol+" now at the current price?"))return;try{const ev=await p.api("/positions/"+r.id+"/close","POST");toast(r.symbol+" closed: "+smoney(ev.pnl),"ok");loadPortfolio()}catch(e){toast(e.message,"bad")}}
+  async function loadPortfolio(){try{const po=await p.api("/portfolio");const k=(l,v,c)=>h("div",{class:"stat "+(c||"")},h("div",{class:"lbl",text:l}),h("b",{class:"num",text:v}));
+      kpi.replaceChildren(k("Equity",money(po.equity)),k("Cash",money(po.cash)),k("Profit/loss now",smoney(po.unrealized)),k("Closed today",smoney(po.realized_today)));
+      ph.replaceChildren(h("h3",{text:"Open trades"}));
+      pos.replaceChildren(po.positions.length?h("div",{class:"tw"},posRows(po)):h("div",{class:"pad mut",text:"No open trades."}));
+      chd.replaceChildren(h("h3",{text:"Closed trades"}));
+      const crow=c=>h("tr",{},h("td",{},h("b",{text:c.symbol})),h("td",{class:"num",text:c.qty+" sh"}),h("td",{class:"r num",text:money(c.entry)+" → "+money(c.exit_price)}),h("td",{class:"r num "+(c.pnl>=0?"up":"dn")},h("b",{text:smoney(c.pnl)})));
+      cl.replaceChildren(po.closed.length?h("div",{class:"tw"},h("table",{},h("tbody",{},po.closed.slice(0,5).map(crow)))):h("div",{class:"pad mut",text:"Nothing closed yet."}))}catch(e){}}
+  return {el,refresh(){qkey=null;loadQueue();loadPortfolio()},slow(){loadPortfolio()},pulse(){loadQueue()}}}
+
+/* ============================ CONTROL (safety, agents, data servers, incidents) ============================ */
+const AG={market_data_agent:["Market Data","Fetches and validates prices over MCP","Trading waits for data. No money lost.","Automatic failover to the backup server"],
+  stock_predictor_agent:["Analyst","Calibrated BUY / SELL / HOLD view","No direct loss. Every trade still needs a human.","Output checked against raw data; weak signals become HOLD"],
+  trade_execution_agent:["Trade Execution","Places a paper order after human approval","LOSS","Human approval, loss caps, kill switch"],
+  assistant_agent:["Assistant","Answers questions. Read-only","No loss. It has no trading tools.","Contract blocks every order tool"]};
+function Control(p){
+  const el=h("div",{class:"cgrid"}),adm=()=>p.can("kill_switch");
+  let lastTest=null;
+  const testLines=()=>lastTest?lastTest.servers.map(r=>h("div",{style:"margin-bottom:4px"},h("b",{text:r.label+": "}),h("span",{style:"color:var(--"+(r.ok?"ok":"bad")+")",text:r.ok?"MCP OK · "+r.symbol+" "+money(r.price)+" · "+r.ms+" ms":"failed: "+(r.error||"")}))):[h("span",{class:"mut",text:"Press the button to ask each server for a live quote."})];
+  const feedBox=h("div",{class:"feed2"}),feedCount=h("span",{class:"mut sm"});
+  const actCard=h("div",{class:"card wide"},h("h3",{text:"Activity log"}),h("div",{class:"rowx"},feedCount,h("span",{class:"mut sm",text:"Live. Newest first."})),feedBox);
+  async function feedLoad(){if(!el.isConnected&&!actCard.isConnected)return;try{const au=await p.api("/audit?limit=60");
+    feedCount.textContent=au.length+" latest entries (hash-chained, tamper-evident)";
+    feedBox.replaceChildren(...au.slice().reverse().map(e=>{const d=describe(e);return h("div",{class:"fr"},h("time",{class:"num",text:clock(e.ts)}),h("b",{text:d[0]}),h("span",{class:d[2]?"t-"+d[2]:"mut",text:d[1]}))}))}catch(e){}}
+  const feedT=setInterval(()=>{if(!el.isConnected||p.dead)clearInterval(feedT);else if(!document.hidden)feedLoad()},3000);
+  async function act(path,body,msg){try{await p.api(path,"POST",body);toast(msg,"ok");load()}catch(e){toast(e.message,"bad")}}
+  async function load(){let c,g,hl,inc,au,st;
+    try{[c,g,hl,inc,au,st]=await Promise.all([p.api("/contracts"),p.api("/governance"),p.api("/health"),p.api("/incidents?status=OPEN"),p.api("/audit?limit=8"),p.api("/status")])}catch(e){return}
+    const env=g.envelope,ks=st.kill_switch,pulse=p.seat.pulse;
+    const safety=h("div",{class:"card"},h("h3",{text:"Safety"}),
+      h("div",{class:"rowx"},h("div",{},h("div",{class:"lbl",text:"Emergency stop"}),h("div",{class:"big",style:"margin-top:8px;color:"+(ks.engaged?"var(--bad)":"var(--ok)"),text:ks.engaged?"STOPPED":"Off"}),
+          ks.engaged?h("div",{class:"mut sm",style:"margin-top:6px",text:(ks.by||"")+": "+(ks.reason||"")}):null),
+        adm()?h("button",{class:"btn "+(ks.engaged?"pri":"danger"),text:ks.engaged?"Resume":"Stop all",onclick:async()=>{const r=await ask(ks.engaged?"Resume trading":"Stop all trading","Reason (required)");if(r)act("/kill-switch",{engaged:!ks.engaged,reason:r},ks.engaged?"Trading resumed.":"Trading stopped.")}}):h("span",{class:"mut sm",text:"Admin only"})),
+      h("div",{class:"rowx"},h("div",{},h("div",{class:"lbl",text:"Max loss left today"}),h("div",{class:"big num",style:"margin-top:8px",text:money(g.totals.daily_budget_remaining)}),
+          h("div",{class:"mut sm",style:"margin-top:6px",text:"of "+money(env.daily_loss_limit)+" per day"}))),
+      h("div",{class:"rowx"},h("div",{},h("div",{class:"lbl",text:"Activity log"}),h("div",{class:"nm",style:"margin-top:6px",id:"ach",text:st.audit_chain_ok?"Checked: nothing was changed":"CHAIN BROKEN"})),
+        h("button",{class:"btn sm",text:"Check",onclick:async()=>{const v=await p.api("/audit/verify");const t=$("#ach",el);if(t){t.textContent=v.ok?"Checked just now: nothing was changed":"CHANGED at entry "+v.first_bad_seq;t.style.color=v.ok?"var(--ok)":"var(--bad)"}toast(v.ok?"Audit chain intact.":"Tamper detected at entry "+v.first_bad_seq,v.ok?"ok":"bad")}})));
+    const agents=h("div",{class:"card"},h("h3",{text:"Agents"}),...c.agents.map(a=>{const m=AG[a.agent_id]||[a.agent_id,"","",""];
+      const cost=m[2]==="LOSS"?"Up to "+money(env.per_trade_stressed_max)+" per trade, "+money(env.daily_loss_limit)+" per day (paper)":m[2];
+      const stc=a.status==="ACTIVE"?"p-ok":a.status==="EXPIRING_SOON"?"p-warn":"p-bad";
+      return h("div",{class:"rowx",style:"align-items:flex-start"},h("div",{},h("div",{class:"nm"},m[0]+" ",pill(a.status==="SUSPENDED"?"PAUSED":a.status.replace("_"," "),stc)),h("div",{class:"mut sm",text:m[1]}),
+        h("div",{class:"sm",style:"margin-top:6px"},h("b",{text:"If it fails: "}),cost),h("div",{class:"mut sm",text:"Safeguard: "+m[3]+" · "+a.activity.tool_calls+" calls, "+a.activity.errors+" errors"})),
+        adm()?h("div",{class:"act2"},h("button",{class:"btn sm",text:a.suspended?"Resume":"Pause",onclick:async()=>{const r=await ask((a.suspended?"Resume ":"Pause ")+m[0],"Reason (required)");if(r)act("/contracts/"+a.agent_id+"/suspend",{suspended:!a.suspended,reason:r},a.suspended?"Resumed.":"Paused.")}}),
+          h("button",{class:"btn sm",text:"Renew",onclick:async()=>{const r=await ask("Renew "+m[0]+" for 6 months","Reason (required)");if(r){const d=new Date(Date.now()+180*864e5).toISOString().slice(0,10);act("/contracts/"+a.agent_id+"/recertify",{until:d,reason:r},"Renewed until "+d+".")}}})):null)}));
+    const data=h("div",{class:"card"},h("h3",{text:"Data sources (MCP)"}),p.simulated?h("div",{class:"mut sm",style:"margin:-6px 0 10px",text:"Demo mode: both servers answer with simulated prices."}):null,...hl.servers.map(x=>{const ok=x.status==="OK";
+      return h("div",{class:"rowx",style:"align-items:flex-start"},h("div",{},h("div",{class:"nm"},(SRV[x.server]||x.server)+" ",pill(x.role,"p-info")," ",pill(x.status.replace("_"," "),ok?"p-ok":x.status==="DISABLED"?"p-warn":"p-bad")," ",x.active?pill("in use","p-brand"):null),
+          h("div",{class:"mut sm",text:(ok?"MCP connected":"Not connected")+" · "+(x.transport==="http"?"network":"local")+(x.ping_ms!=null?" · "+x.ping_ms+" ms":"")}),
+          h("div",{class:"mut sm",text:"Tools: "+((x.exposed_tools&&x.exposed_tools.length?x.exposed_tools:x.pinned_tools)||[]).join(", ")}),
+          h("div",{class:"mut sm",text:x.calls+" calls, "+x.failures+" failures"+(x.last_error&&!ok?" · "+x.last_error.slice(0,70):"")})),
+        adm()?h("button",{class:"btn sm",text:x.disabled?"Turn on":"Turn off",onclick:async()=>{const r=await ask((x.disabled?"Turn on ":"Turn off ")+(SRV[x.server]||x.server),"Reason (required)");if(r)act("/providers/"+x.server,{enabled:x.disabled,reason:r},x.disabled?"Turned on.":"Turned off. The other source takes over.")}}):null)}),
+      h("div",{class:"rowx",style:"align-items:flex-start"},h("div",{class:"sm",id:"pr"},testLines()),h("button",{class:"btn sm pri",text:"Test both servers",onclick:async e=>{e.target.disabled=true;try{lastTest=await p.api("/health/test-servers","POST");$("#pr",el).replaceChildren(...testLines());load()}catch(x){toast(x.message,"bad")}e.target.disabled=false}})));
+    const incs=h("div",{class:"card"},h("h3",{text:"Open problems"}),...(inc.length?inc.slice(0,5).map(i=>h("div",{class:"rowx"},h("div",{},h("div",{class:"nm"},i.title+" ",pill(i.severity,i.severity==="SEV1"||i.severity==="SEV2"?"p-bad":"p-warn")),h("div",{class:"mut sm",text:i.category+(i.loss_usd?" · loss "+money(i.loss_usd):"")})),
+        p.can("approve")?h("button",{class:"btn sm",text:"Solved",onclick:async()=>{const r=await ask("Mark solved","Resolution note (required)");if(r)act("/incidents/"+i.id+"/resolve",{note:r},"Marked solved.")}}):null)):[h("div",{class:"mut",text:"None."})]));
+    const rules=h("div",{class:"card"},h("h3",{text:"Rules"}),
+      h("details",{},h("summary",{text:"Show rules"}),h("p",{class:"mut sm",text:env.plain}),...g.rules.map(r=>h("div",{class:"rowx"},h("span",{class:"nm",text:r.name}),h("span",{class:"sm",style:"text-align:right;max-width:70%",text:r.text})))));
+    el.replaceChildren(safety,agents,data,incs,rules,actCard);feedLoad()}
+  return {el,refresh(){load()},slow(){load()}}}
+
+
+const TOOLN={"market:get_quote":"price","market:get_history":"price history","broker:paper_order":"paper order","broker:portfolio":"portfolio","portfolio:read":"portfolio"};
+function describe(e){const d=e.data||{},a=NAMES[e.actor]||e.actor.replace(/_agent$/,"").replace(/_/g," "),sym=d.symbol||(d.args&&d.args.symbol)||"";
+  const tn=d.tool?(TOOLN[d.tool]||d.tool):"",sv=d.server?SRV[d.server]||d.server:"";
+  switch(e.type){
+    case"login":return[a,"signed in","ok"];case"logout":return[a,"signed out",""];case"login_failed":return[d.user||a,"failed sign-in","bad"];
+    case"system_start":return["System","started",""];
+    case"mcp_server_connected":return["MCP",(SRV[d.server]||d.server||"server")+" connected","ok"];
+    case"mcp_server_down":return["MCP",(SRV[d.server]||d.server||"server")+" is down","bad"];
+    case"mcp_server_rejected":return["MCP",(SRV[d.server]||d.server||"server")+" refused: unapproved tools","bad"];
+    case"mcp_server_restarting":return["MCP",(SRV[d.server]||d.server||"server")+" restarting","warn"];
+    case"tool_call":return[a,"asked "+tn+(sym?" for "+sym:""),""];
+    case"tool_result":return[a,"got "+tn+(sv?" from "+sv:"")+(d.ms!=null?" in "+d.ms+" ms":""),"ok"];
+    case"tool_error":return[a,tn+" failed",
+"bad"];case"tool_denied":return[a,"blocked: "+tn+" is not allowed for it","bad"];
+    case"provider_failover":return["MCP","backup "+(SRV[d.served_by]||d.served_by)+" answered","warn"];
+    case"provider_error":return["MCP",(SRV[d.server]||d.server)+" error","bad"];
+    case"provider_enabled":return[a,"turned a data source on",""];
+    case"server_test":return[a,"tested the data servers","ok"];case"data_probe":return[a,"checked live data",""];
+    case"run_start":return[a,"started analysis"+(d.symbol?" of "+d.symbol:""),""];
+    case"proposal":return d.status==="REJECTED"?[a,(d.symbol||"a trade")+" rejected by the rules","warn"]:[a,"proposed "+(d.symbol||"a trade")+" for approval","brand"];case"no_trade":return["Analyst",(d.symbol||"stock")+": no trade",""];
+    case"human_approved":return[a,"approved trade "+(d.id||""),"ok"];case"human_rejected":return[a,"rejected trade "+(d.id||""),"warn"];
+    case"approval_blocked":case"approval_denied":return[a,"approval refused","bad"];case"proposal_expired":return["System","a proposal expired","warn"];
+    case"position_closed":return[a,"closed "+(d.symbol||"a position"),""];case"position_exits_changed":return[a,"changed exit levels"+(d.symbol?" for "+d.symbol:""),""];
+    case"kill_switch_engaged":return[a,"STOPPED all trading","bad"];case"kill_switch_released":return[a,"resumed trading","ok"];
+    case"agent_suspended":return[a,"paused or resumed an agent","warn"];case"contract_recertified":return[a,"renewed an agent","ok"];
+    case"incident":return["System","problem recorded","bad"];case"incident_resolved":return[a,"marked a problem solved","ok"];
+    case"assistant_query":return[a,"asked the Assistant",""];case"escalation":return["System","a step was stopped and escalated","bad"];
+    default:return[a,e.type.replace(/_/g," "),""]}}
+const MODS={assistant:Assistant,markets:Markets,desk:Desk,control:Control};
+
+/* ============================ start ============================ */
+(async function start(){
+  for(const o of store.get()){const s=mkSeat(o);SEATS.push(s)}
+  const keep=[];for(const s of SEATS){try{await boot(s);await api(s,"/pulse");keep.push(s)}catch(e){}}
+  SEATS=keep;store.set();layout()})();
+</script>
+</body>
+</html>
